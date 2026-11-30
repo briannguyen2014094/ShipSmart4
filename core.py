@@ -146,7 +146,25 @@ def dp_select(items, capacity):
     Return (chosen_ids, total_value, total_weight). chosen_ids in the same order
     as the items list. Target: O(n * capacity) time.
     """
-    raise NotImplementedError("Part 5: dp_select")
+    best = [[0] * (capacity + 1)]
+    for item in items:
+        weight, value = item["weight"], item["value"]
+        previous = best[-1]
+        current = previous.copy()
+        for available in range(weight, capacity + 1):
+            current[available] = max(previous[available], previous[available - weight] + value)
+        best.append(current)
+
+    chosen_ids = []
+    remaining = capacity
+    for i in range(len(items), 0, -1):
+        if best[i][remaining] > best[i - 1][remaining]:
+            item = items[i - 1]
+            chosen_ids.append(item["id"])
+            remaining -= item["weight"]
+
+    chosen_ids.reverse()
+    return chosen_ids, best[-1][capacity], capacity - remaining
 
 
 # =====================================================================
@@ -162,7 +180,20 @@ def bfs_reachable(graph, start, blocked_edge=None):
     Return a dict  node -> number of hops from start  for every reachable node
     (start itself has 0). Use collections.deque as the queue. Target: O(V + E).
     """
-    raise NotImplementedError("Part 6: bfs_reachable")
+    blocked = set()
+    if blocked_edge is not None:
+        u, v = blocked_edge
+        blocked = {(u, v), (v, u)}
+
+    hops = {start: 0}
+    queue = deque([start])
+    while queue:
+        node = queue.popleft()
+        for neighbor, _ in graph.get(node, ()):
+            if neighbor not in hops and (node, neighbor) not in blocked:
+                hops[neighbor] = hops[node] + 1
+                queue.append(neighbor)
+    return hops
 
 
 def dijkstra(graph, start):
@@ -173,7 +204,23 @@ def dijkstra(graph, start):
       prev[node] : the node just before it on that path (prev[start] = None)
     Only reachable nodes appear in dist and prev. Target: O((V + E) log V).
     """
-    raise NotImplementedError("Part 6: dijkstra")
+    dist = {start: 0}
+    prev = {start: None}
+    queue = MinHeap()
+    queue.push(0, start)
+
+    while len(queue):
+        distance, node = queue.pop()
+        if distance != dist[node]:
+            continue  # A shorter route was found after this entry was pushed.
+
+        for neighbor, weight in graph.get(node, ()):
+            candidate = distance + weight
+            if neighbor not in dist or candidate < dist[neighbor]:
+                dist[neighbor] = candidate
+                prev[neighbor] = node
+                queue.push(candidate, neighbor)
+    return dist, prev
 
 
 def path_to(prev, target):
@@ -198,7 +245,29 @@ def mst_kruskal(nodes, edges):
     in different components. Return (tree_edges, total_cost), tree_edges as
     (u, v, cost) in the order added. Target: O(E log E).
     """
-    raise NotImplementedError("Part 6: mst_kruskal")
+    parent = {node: node for node in nodes}
+    size = {node: 1 for node in parent}
+
+    def find_root(node):
+        while parent[node] != node:
+            parent[node] = parent[parent[node]]
+            node = parent[node]
+        return node
+
+    tree_edges = []
+    total_cost = 0
+    for u, v, cost in merge_sort(edges, key=lambda edge: edge[2]):
+        root_u, root_v = find_root(u), find_root(v)
+        if root_u == root_v:
+            continue
+
+        if size[root_u] < size[root_v]:
+            root_u, root_v = root_v, root_u
+        parent[root_v] = root_u
+        size[root_u] += size[root_v]
+        tree_edges.append((u, v, cost))
+        total_cost += cost
+    return tree_edges, total_cost
 
 
 # =====================================================================
@@ -214,7 +283,29 @@ def kmp_search(text, pattern):
     2) scan the text once, never moving backwards in the text
     Target: O(n + m).  Do not use str.find, str.index, `in` on strings, or re.
     """
-    raise NotImplementedError("Part 7: kmp_search")
+    if not pattern:
+        return []
+
+    failure = [0] * len(pattern)
+    matched = 0
+    for i in range(1, len(pattern)):
+        while matched and pattern[i] != pattern[matched]:
+            matched = failure[matched - 1]
+        if pattern[i] == pattern[matched]:
+            matched += 1
+        failure[i] = matched
+
+    matches = []
+    matched = 0
+    for i, char in enumerate(text):
+        while matched and char != pattern[matched]:
+            matched = failure[matched - 1]
+        if char == pattern[matched]:
+            matched += 1
+        if matched == len(pattern):
+            matches.append(i - matched + 1)
+            matched = failure[matched - 1]  # Keep any prefix that can overlap.
+    return matches
 
 
 # =====================================================================
@@ -234,7 +325,17 @@ def tour_brute_force(start, stops, dist):
     (do not repeat start at the end). If stops is empty return ([start], 0).
     Target: O(n!) - only for about 9 stops or fewer.
     """
-    raise NotImplementedError("Part 8: tour_brute_force")
+    if not stops:
+        return [start], 0
+
+    best_order = [start, *stops]
+    best_cost = tour_cost(best_order, dist)
+    for stop_order in permutations(stops):
+        order = [start, *stop_order]
+        cost = tour_cost(order, dist)
+        if cost < best_cost:
+            best_order, best_cost = order, cost
+    return best_order, best_cost
 
 
 def tour_heuristic(start, stops, dist):
@@ -246,7 +347,45 @@ def tour_heuristic(start, stops, dist):
        reversal helps
     Return (order, cost) in the same format as tour_brute_force.
     """
-    raise NotImplementedError("Part 8: tour_heuristic")
+    if not stops:
+        return [start], 0
+
+    order = [start]
+    unvisited = list(stops)
+    while unvisited:
+        travel_costs = dist[order[-1]]
+        closest = min(range(len(unvisited)), key=lambda i: travel_costs[unvisited[i]])
+        order.append(unvisited.pop(closest))
+
+    cost = tour_cost(order, dist)
+    while True:
+        best_change = 0
+        best_segment = None
+        for first in range(1, len(order) - 1):
+            before, head = order[first - 1], order[first]
+            forward_cost = reverse_cost = 0
+            for last in range(first + 1, len(order)):
+                previous, tail = order[last - 1], order[last]
+                after = order[(last + 1) % len(order)]
+                # Accumulate both directions so this also works for asymmetric costs.
+                forward_cost += dist[previous][tail]
+                reverse_cost += dist[tail][previous]
+                old_cost = dist[before][head] + forward_cost + dist[tail][after]
+                new_cost = dist[before][tail] + reverse_cost + dist[head][after]
+                change = new_cost - old_cost
+                if change < best_change:
+                    best_change = change
+                    best_segment = first, last
+
+        if best_segment is None:
+            return order, cost
+
+        first, last = best_segment
+        candidate = order[:first] + order[first:last + 1][::-1] + order[last + 1:]
+        candidate_cost = tour_cost(candidate, dist)
+        if candidate_cost >= cost:  # Ignore apparent gains from floating-point rounding.
+            return order, cost
+        order, cost = candidate, candidate_cost
 
 
 # =====================================================================
