@@ -45,7 +45,17 @@ def build_index(records, key):
     Example: records with ids A, B, A  ->  ({"A": ..., "B": ...}, ["A"])
     Target: expected O(n) time.
     """
-    raise NotImplementedError("Part 1: build_index")
+    index = {}
+    duplicates = []
+    reported = set()
+    for record in records:
+        value = record[key]
+        if value not in index:
+            index[value] = record
+        elif value not in reported:
+            duplicates.append(value)
+            reported.add(value)
+    return index, duplicates
 
 
 # =====================================================================
@@ -61,7 +71,24 @@ def merge_sort(items, key=lambda x: x):
               (when the keys are equal, take from the LEFT half -> stable)
     Target: O(n log n).
     """
-    raise NotImplementedError("Part 2: merge_sort")
+    if len(items) < 2:
+        return list(items)
+
+    middle = len(items) // 2
+    left = merge_sort(items[:middle], key)
+    right = merge_sort(items[middle:], key)
+    merged = []
+    i = j = 0
+    while i < len(left) and j < len(right):
+        if key(right[j]) < key(left[i]):
+            merged.append(right[j])
+            j += 1
+        else:
+            merged.append(left[i])
+            i += 1
+    merged.extend(left[i:])
+    merged.extend(right[j:])
+    return merged
 
 
 def lower_bound(sorted_items, target, key=lambda x: x):
@@ -73,7 +100,14 @@ def lower_bound(sorted_items, target, key=lambda x: x):
     Example: [1, 3, 3, 5, 9] with target 3 -> 1,  target 4 -> 3,  target 10 -> 5
     Target: O(log n).  Keep two pointers lo, hi and halve the range each step.
     """
-    raise NotImplementedError("Part 2: lower_bound")
+    low, high = 0, len(sorted_items)
+    while low < high:
+        middle = (low + high) // 2
+        if key(sorted_items[middle]) < target:
+            low = middle + 1
+        else:
+            high = middle
+    return low
 
 
 # =====================================================================
@@ -98,18 +132,51 @@ class MinHeap:
 
     def push(self, priority, item):
         """Add an item. Append at the end, then 'bubble up'. O(log n)."""
-        raise NotImplementedError("Part 3: MinHeap.push")
+        entries = self._a
+        entry = (priority, self._count, item)
+        self._count += 1
+        i = len(entries)
+        entries.append(entry)
+        while i > 0:
+            parent = (i - 1) // 2
+            if entries[parent] <= entry:
+                break
+            entries[i] = entries[parent]
+            i = parent
+        entries[i] = entry
 
     def peek(self):
         """Return (priority, item) with the smallest priority without removing it.
         Raise IndexError if the heap is empty. O(1)."""
-        raise NotImplementedError("Part 3: MinHeap.peek")
+        if not self._a:
+            raise IndexError("peek from an empty heap")
+        priority, _, item = self._a[0]
+        return priority, item
 
     def pop(self):
         """Remove and return (priority, item) with the smallest priority.
         Move the last entry to the top, then 'bubble down'.
         Raise IndexError if the heap is empty. O(log n)."""
-        raise NotImplementedError("Part 3: MinHeap.pop")
+        entries = self._a
+        if not entries:
+            raise IndexError("pop from an empty heap")
+
+        priority, _, item = entries[0]
+        last = entries.pop()
+        if entries:
+            i = 0
+            child = 1
+            while child < len(entries):
+                right = child + 1
+                if right < len(entries) and entries[right] < entries[child]:
+                    child = right
+                if last <= entries[child]:
+                    break
+                entries[i] = entries[child]
+                i = child
+                child = 2 * i + 1
+            entries[i] = last
+        return priority, item
 
 
 # =====================================================================
@@ -128,7 +195,16 @@ def greedy_select(items, capacity):
     Return (chosen_ids, total_value, total_weight), chosen_ids in the order taken.
     Target: O(n log n).
     """
-    raise NotImplementedError("Part 4: greedy_select")
+    ordered = merge_sort(items, key=lambda item: -item["value"] / item["weight"])
+    chosen_ids = []
+    total_value = total_weight = 0
+    for item in ordered:
+        weight = item["weight"]
+        if total_weight + weight <= capacity:
+            chosen_ids.append(item["id"])
+            total_value += item["value"]
+            total_weight += weight
+    return chosen_ids, total_value, total_weight
 
 
 # =====================================================================
