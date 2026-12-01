@@ -78,6 +78,5 @@ With 50 stops, brute force would try 50! orders. Each order also needs a trip-co
 
 **Nabil Abdelmalek:** Nabil was assigned Parts 1–4, which cover tracking lookup, sorting and search, the packing queue, and greedy van loading. All four parts are complete in the project ZIP.
 
-AI assistance was used to implement and test the code.
-
+AI assistance was used to help understand most of the algorithms
 
